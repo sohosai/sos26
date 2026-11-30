@@ -5,6 +5,7 @@ import type {
 	MyProject,
 	Project,
 } from "@sos26/shared";
+import { ErrorCode } from "@sos26/shared";
 import {
 	createFileRoute,
 	type ErrorComponentProps,
@@ -22,6 +23,7 @@ import { ProjectJoinDialog } from "@/components/project/ProjectJoinDialog";
 import { getApplicationPeriod, joinProject } from "@/lib/api/project";
 import { requireAuth, useAuthStore } from "@/lib/auth";
 import { reportHandledError } from "@/lib/error/report";
+import { isClientError } from "@/lib/http/error";
 import { refreshMyProjects } from "@/lib/project/my-projects";
 import { registerNotificationDotRefresh } from "@/lib/project/notification-status";
 import { useProjectStore } from "@/lib/project/store";
@@ -188,16 +190,21 @@ export const Route = createFileRoute("/project")({
 
 		// 一覧はキャッシュから返すので、ページを移るたびに新着の有無を確かめ、あれば一覧を古くする。
 		// 待つのはキャッシュから一覧を読む loader だけにするため、ここでは待たずに渡す。
-		// 取得に失敗したときは loader で扱う
+		// Promise は、その企画を読めなかった（企画から外されたなど）ときに false を返す。通信の失敗などでは true のまま
 		const { selectedProjectId } = useProjectStore.getState();
-		const notificationStatusCheck: Promise<void> = selectedProjectId
+		const notificationStatusCheck: Promise<boolean> = selectedProjectId
 			? refreshNotificationStatusCache(selectedProjectId, {
 					afterOwnAction: false,
 				}).then(
-					() => undefined,
-					() => undefined
+					() => true,
+					error =>
+						!(
+							isClientError(error) &&
+							(error.code === ErrorCode.FORBIDDEN ||
+								error.code === ErrorCode.NOT_FOUND)
+						)
 				)
-			: Promise.resolve();
+			: Promise.resolve(true);
 		return { notificationStatusCheck };
 	},
 	loader: async ({ cause, context }) => {
@@ -217,27 +224,16 @@ export const Route = createFileRoute("/project")({
 			};
 		}
 
-		const [applicationPeriodResult, notificationStatusResult] =
-			await Promise.allSettled([
-				applicationPeriodPromise,
-				// 確認の取得が終わる前にキャッシュの古い値を返さないよう、待ってから読む
-				context.notificationStatusCheck.then(() =>
-					queryClient.fetchQuery(
-						projectNotificationStatusQuery(selectedProjectId)
-					)
-				),
-			]);
-		// applicationPeriodPromise は失敗を null にしているので reject しない
-		const applicationPeriodInfo =
-			applicationPeriodResult.status === "fulfilled"
-				? applicationPeriodResult.value
-				: null;
+		// 確認が終わってからキャッシュを読む。ここで取り直すと、前回の値と比べずに上書きしてしまう
+		const [applicationPeriodInfo] = await Promise.all([
+			applicationPeriodPromise,
+			context.notificationStatusCheck,
+		]);
 		applicationPeriodCache.info = applicationPeriodInfo;
 
-		const notificationStatus =
-			notificationStatusResult.status === "fulfilled"
-				? notificationStatusResult.value
-				: { ...EMPTY_NOTIFICATION_STATUS, hasUnreadInquiryComments: true };
+		const notificationStatus = queryClient.getQueryData(
+			projectNotificationStatusQuery(selectedProjectId).queryKey
+		) ?? { ...EMPTY_NOTIFICATION_STATUS, hasUnreadInquiryComments: true };
 
 		return {
 			applicationPeriodInfo,

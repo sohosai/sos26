@@ -14,11 +14,10 @@ import {
 	resolveProjectIdForLoaderDeps,
 	syncSelectedProjectFromSearch,
 } from "@/lib/project/sync";
-import { queryClient } from "@/lib/query/client";
 import {
 	fetchProjectListQuery,
-	invalidateQueryAfterFetch,
 	projectFormsQuery,
+	updateProjectListCache,
 } from "@/lib/query/project";
 import { ProjectFormAnswerDialog } from "./-components/ProjectFormAnswerDialog";
 import styles from "./index.module.scss";
@@ -65,25 +64,17 @@ function setFormResponse(
 		prev: ProjectFormListItem["response"]
 	) => NonNullable<ProjectFormListItem["response"]>
 ) {
-	const { queryKey } = projectFormsQuery(projectId);
-	queryClient.setQueryData(
-		queryKey,
-		prev =>
-			prev && {
-				...prev,
-				forms: prev.forms.map(f =>
-					f.formDeliveryId === deliveryId
-						? { ...f, response: update(f.response) }
-						: f
-				),
-			},
-		// 取得した時刻を保ち、ほかの人の変化を取り直すまでの時間を延ばさない
-		{ updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt }
+	updateProjectListCache<ListProjectFormsResponse>(
+		projectFormsQuery(projectId).queryKey,
+		prev => ({
+			...prev,
+			forms: prev.forms.map(f =>
+				f.formDeliveryId === deliveryId
+					? { ...f, response: update(f.response) }
+					: f
+			),
+		})
 	);
-	// 取得中なら、その応答で書き換えが戻るので、取得のあとに取り直す
-	if (queryClient.isFetching({ queryKey, exact: true }) > 0) {
-		void invalidateQueryAfterFetch(queryKey);
-	}
 }
 
 const columnHelper = createColumnHelper<FormRow>();

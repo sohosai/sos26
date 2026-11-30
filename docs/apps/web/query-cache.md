@@ -15,18 +15,18 @@ Web では、画面をまたいで同じ API を取り直さないよう、取�
 | `retry` | `false` | GET は HTTP クライアント（ky）で 1 回再試行している |
 | `refetchOnWindowFocus` | `false` | `/project` 配下は notification-status の変化を見て取り直す（5 章） |
 
-Firebase のユーザーが替わったとき（サインアウトを含む）は、`main.tsx` で `queryClient.clear()` を呼ぶ。TanStack Router も離れた画面の loader の結果を持っているので、`router.clearCache()` も合わせて呼ぶ。前のユーザーがいたとき（サインアウトや、別のタブでのログイン）は、表示中の画面も `router.invalidate()` で取り直す。
+Firebase のユーザーが替わったとき（サインアウトを含む）は、前のユーザーの取得結果を次のユーザーに見せないよう、`main.tsx` が `queryClient.clear()` で query のキャッシュを捨てる。TanStack Router も離れた画面の loader の結果を持っているので、`router.clearCache()` でそれも捨てる。
 
 ### 1.2 キャッシュする API
 
-staleTime のあいだは API を呼ばずにキャッシュを返す。自分の操作による変化は 4 章の更新ですぐに反映し、ほかの人の操作による変化は次の表の時点で反映する。開いている画面は staleTime を過ぎても自動では取り直さない。
+staleTime のあいだは API を呼ばずにキャッシュを返す。自分の操作による変化は 4 章の更新ですぐに反映し、ほかの人の操作による変化は次の表の時点で反映する。開いている画面は、ネットワークが戻ったとき（TanStack Query の `refetchOnReconnect` の既定の動き）を除き、staleTime を過ぎても自動では取り直さない。
 
 | 対象 | 定義 | staleTime | ほかの人の操作を反映する時点 |
 |---|---|---|---|
 | 委員の候補（委員メンバー、自分の申請、全企画） | `lib/query/committee.ts` | 60 秒 | 前回の取得から 60 秒以上たって、候補を使う画面を開いたとき。委員の申請一覧を開いたときは、自分の申請を取り直す |
 | 企画の申請・お知らせ・問い合わせの一覧 | `lib/query/project.ts` | 30 秒 | notification-status が変わったとき（5 章）。ほかのメンバーの回答・問い合わせの作成・コメントのように notification-status に出ない変化は、前回の取得から 30 秒以上たって一覧を開いたとき |
-| 企画メンバーの一覧 | `lib/query/project.ts` | 30 秒 | メンバー管理画面を開いたとき。問い合わせの担当者の候補では、notification-status が変わったときと、前回の取得から 30 秒以上たって候補を使う画面を開いたとき |
-| 企画の notification-status | `lib/query/project.ts` | 30 秒 | `/project` の中で画面を移るたびと、60 秒ごと（5 章）。前回の値と比べるため、`gcTime` を無期限にしてキャッシュから消さない |
+| 企画メンバーの一覧 | `lib/query/project.ts` | 30 秒 | メンバー管理画面を開いたとき。問い合わせの担当者の候補では、前回の取得から 30 秒以上たって候補を使う画面を開いたときと、notification-status が変わったあとに、その次に候補を使う画面を開いたとき |
+| 企画の notification-status | `lib/query/project.ts` | 30 秒 | `/project` の中で画面を移るたび、60 秒ごと、タブに戻ったとき、自分の操作のあと（5 章）。前回の値と比べるため、`gcTime` を無期限にしてキャッシュから消さない |
 
 ## 2. query の定義
 
@@ -38,8 +38,12 @@ export const projectFormsQuery = (projectId: string) =>
 		queryKey: projectQueryKeys.forms(projectId),
 		queryFn: () => listProjectForms(projectId),
 		staleTime: PROJECT_STALE_TIME,
+		gcTime: PROJECT_LIST_GC_TIME,
+		refetchOnMount: false,
 	});
 ```
+
+企画の一覧の `gcTime` と `refetchOnMount` は 3.2 の決まりによる。
 
 企画の key は先頭を `["project", projectId]` にそろえ、企画ごとにまとめて無効にできるようにする。
 
@@ -69,7 +73,8 @@ await queryClient.fetchQuery({ ...myFormsQuery, staleTime: 0 });
 |---|---|
 | `useSuspenseQuery` に渡す企画 ID には、`useProjectStore` の値ではなく loader が返した値を使う | 企画を切り替えた直後は、新しい loader が終わる前に画面が描画し直される。ストアの企画 ID を使うと、キャッシュのない企画の一覧を待つことになる |
 | `loaderDeps` に企画 ID を入れる（`resolveProjectIdForLoaderDeps`） | ルーターは離れた画面の loader の結果を持ち、再訪するとその結果ですぐに描画する。企画 ID を入れないと、企画を切り替えたあとに前の企画の結果で描画する |
-| 一覧の query の `gcTime` を無期限にする | 再訪したときにルーターが持つ結果で描画しても、一覧のキャッシュが残っているようにする |
+| 一覧の query の `gcTime` を無期限にする | ルーターは離れた画面の loader の結果を、loader が最後に終わってから 5 分たつまで持ち、5 分たっても次に画面を確定するまでは残す。再訪したときにその結果で描画しても、一覧のキャッシュが残っているようにする |
+| `useSuspenseQuery` で読む一覧の query の `refetchOnMount` を `false` にする | 企画を切り替えると、前の企画の画面が作り直される。そのとき前の企画の一覧を取り直さないようにする。一覧は loader が取る |
 | `/project` のレイアウトで、Outlet を `Suspense` で包む | それでも待ちが起きたときに、サイドバーを表示したままにする |
 
 ```tsx
@@ -108,24 +113,25 @@ loader を持たないダイアログでは、開いたときに `queryClient.fe
 
 ### 4.1 応答で一覧を書き換えられるとき
 
-`queryClient.setQueryData` でキャッシュを直接書き換える。申請の回答と、お知らせの既読がこの形である。
+企画の一覧のキャッシュは `updateProjectListCache`（`lib/query/project.ts`）で直接書き換える。申請の回答と、お知らせの既読がこの形である。
 
-`updatedAt` には書き換える前の取得時刻を渡す。渡さないと書き換えた時刻が取得時刻になり、ほかの人の変化を取り直すまでの時間が延びる。
+`queryClient.setQueryData` をそのまま呼ぶと、キャッシュの状態が次のように変わる。`updateProjectListCache` はこれを防ぐ。
 
-書き換えたときに一覧を取得中なら、その応答で書き換えが戻る。そのときは `invalidateQueryAfterFetch(queryKey)` で、取得が終わってから取り直す。
+| `setQueryData` で起きること | 困ること | `updateProjectListCache` の処理 |
+|---|---|---|
+| 取得時刻が書き換えた時刻になる | ほかの人の変化を取り直すまでの時間が延びる | `updatedAt` に書き換える前の取得時刻を渡す |
+| 新着の確認で付けた「古い」印が消える | 次に一覧を開いても、ほかの人の変化を取り直さない | 印が付いていたら、書き換えたあとに `refetchType: "none"` で付け直す |
+| 取得中の一覧の応答が、あとから書き換えを上書きする | 自分の操作の結果が画面から消える | 取得中なら、`invalidateQueryAfterFetch` で取得が終わってから取り直す |
 
 ```ts
-const { queryKey } = projectNoticesQuery(projectId);
-queryClient.setQueryData(
-	queryKey,
-	prev =>
-		prev && {
-			...prev,
-			notices: prev.notices.map(n =>
-				n.id === noticeId ? { ...n, isRead: true } : n
-			),
-		},
-	{ updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt }
+updateProjectListCache<ListProjectNoticesResponse>(
+	projectNoticesQuery(projectId).queryKey,
+	prev => ({
+		...prev,
+		notices: prev.notices.map(n =>
+			n.id === noticeId ? { ...n, isRead: true } : n
+		),
+	})
 );
 ```
 
@@ -178,8 +184,10 @@ URL に `projectId` があるときは、`beforeLoad` で先にその企画へ�
 
 | loader | 待つ条件 |
 |---|---|
-| `/project` | 常に待つ（ドットの値を読むため） |
+| `/project` | 常に待つ。待ったあと、取り直さずにキャッシュの値でドットを決める。ここで取り直すと、前回の値と比べずにキャッシュを上書きしてしまう |
 | 申請・お知らせ・問い合わせの一覧 | 一覧のキャッシュが staleTime 内のとき（`fetchProjectListQuery`）。古いときや無いときは、待たずに取得する |
+
+確認の Promise は、notification-status の取得が 403 か 404 で失敗したとき（企画から外されたときなど）に `false` を返す。このとき一覧の loader はキャッシュを使わずに取り直す。取得も失敗すれば、`/project` のエラー画面が企画一覧を取り直して別の企画へ移る。通信の失敗などほかの理由で確認が失敗したときは、キャッシュの一覧をそのまま使う。
 
 一度開いた画面へ戻るときは、ルーターが前の loader の結果ですぐに描画し、loader を裏で実行する。このときは確認を待たずに前の一覧をいったん表示し、loader が終わったら新しい一覧に替わる。
 

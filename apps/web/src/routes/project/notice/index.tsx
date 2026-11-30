@@ -25,8 +25,8 @@ import {
 import { queryClient } from "@/lib/query/client";
 import {
 	fetchProjectListQuery,
-	invalidateQueryAfterFetch,
 	projectNoticesQuery,
+	updateProjectListCache,
 } from "@/lib/query/project";
 import { NoticeDetailDialog } from "./-components/NoticeDetailDialog";
 import styles from "./index.module.scss";
@@ -249,23 +249,15 @@ function ProjectNoticePage({ projectId }: { projectId: string }) {
 
 	const handleRead = useCallback(
 		(noticeId: string) => {
-			const { queryKey } = projectNoticesQuery(projectId);
-			queryClient.setQueryData(
-				queryKey,
-				prev =>
-					prev && {
-						...prev,
-						notices: prev.notices.map(n =>
-							n.id === noticeId ? { ...n, isRead: true } : n
-						),
-					},
-				// 取得した時刻を保ち、ほかの人の変化を取り直すまでの時間を延ばさない
-				{ updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt }
+			updateProjectListCache<ListProjectNoticesResponse>(
+				projectNoticesQuery(projectId).queryKey,
+				prev => ({
+					...prev,
+					notices: prev.notices.map(n =>
+						n.id === noticeId ? { ...n, isRead: true } : n
+					),
+				})
 			);
-			// 取得中なら、その応答で既読が戻るので、取得のあとに取り直す
-			if (queryClient.isFetching({ queryKey, exact: true }) > 0) {
-				void invalidateQueryAfterFetch(queryKey);
-			}
 			markCachedNoticeRead(noticeId);
 			void refreshNotificationDot();
 		},
