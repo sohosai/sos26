@@ -13,6 +13,7 @@ Web では、画面をまたいで同じ API を取り直さないよう、取�
 | 設定 | 値 | 理由 |
 |---|---|---|
 | `retry` | `false` | GET は HTTP クライアント（ky）で 1 回再試行している |
+| `networkMode` | `"always"` | 既定の `"online"` では、オフラインのあいだ取得が止まり、取得を待つ loader と画面の遷移が終わらない。`"always"` なら取得が失敗し、エラーとして扱える |
 | `refetchOnWindowFocus` | `false` | `/project` 配下は notification-status の変化を見て取り直す（5 章） |
 
 Firebase のユーザーが替わったとき（サインアウトを含む）は、前のユーザーの取得結果を次のユーザーに見せないよう、`main.tsx` が `queryClient.clear()` で query のキャッシュを捨てる。TanStack Router も離れた画面の loader の結果を持っているので、`router.clearCache()` でそれも捨てる。
@@ -26,7 +27,7 @@ staleTime のあいだは API を呼ばずにキャッシュを返す。自分�
 | 委員の候補（委員メンバー、自分の申請、全企画） | `lib/query/committee.ts` | 60 秒 | 前回の取得から 60 秒以上たって、候補を使う画面を開いたとき。委員の申請一覧を開いたときは、自分の申請を取り直す |
 | 企画の申請・お知らせ・問い合わせの一覧 | `lib/query/project.ts` | 30 秒 | notification-status が変わったとき（5 章）。ほかのメンバーの回答・問い合わせの作成・コメントのように notification-status に出ない変化は、前回の取得から 30 秒以上たって一覧を開いたとき |
 | 企画メンバーの一覧 | `lib/query/project.ts` | 30 秒 | メンバー管理画面を開いたとき。問い合わせの担当者の候補では、前回の取得から 30 秒以上たって候補を使う画面を開いたときと、notification-status が変わったあとに、その次に候補を使う画面を開いたとき |
-| 企画の notification-status | `lib/query/project.ts` | 30 秒 | `/project` の中で画面を移るたび、60 秒ごと、タブに戻ったとき、自分の操作のあと（5 章）。前回の値と比べるため、`gcTime` を無期限にしてキャッシュから消さない |
+| 企画の notification-status | `lib/query/project.ts` | 1 秒 | `/project` の中で画面を移るたび、60 秒ごと、タブに戻ったとき、自分の操作のあと（5 章）。staleTime の 1 秒は、確認が重なったときに直前の取得を使い回すためのもの。前回の値と比べるため、`gcTime` を無期限にしてキャッシュから消さない |
 
 ## 2. query の定義
 
@@ -67,7 +68,7 @@ await queryClient.fetchQuery({ ...myFormsQuery, staleTime: 0 });
 | 開くたびに取り直し、画面で書き換える | loader の返り値を state に移して書き換え、4.2 の形でキャッシュを古くする | 企画メンバーの管理画面 |
 | 書き換えない | loader の返り値を `Route.useLoaderData()` で読む | 問い合わせ一覧 |
 
-`useSuspenseQuery` で読む画面は、データの待ちで画面が消えないよう次の4点を守る。
+`useSuspenseQuery` で読む画面は、データの待ちで画面が消えないよう次の5点を守る。
 
 | 決まり | 理由 |
 |---|---|
@@ -144,7 +145,8 @@ updateProjectListCache<ListProjectNoticesResponse>(
 | 委員メンバーの追加・削除・所属局と権限の変更 | `committeeQueryKeys.membersPicker` |
 | 申請の編集・共同編集者と閲覧者の変更・承認など、申請詳細を取り直す操作 | `committeeQueryKeys.myForms` |
 | 委員による企画の基本情報の更新 | `committeeQueryKeys.allProjects` |
-| 企画メンバーの削除、副企画責任者の任命とリクエストの承認・取り消し・辞退 | `projectQueryKeys.members(projectId)` |
+| 企画メンバーの削除、副企画責任者の任命とリクエストの取り消し・辞退 | `projectQueryKeys.members(projectId)` |
+| 副企画責任者のリクエストの承認。承認した人の役割が変わり、申請一覧のように役割で内容が変わる一覧もあるため | `projectQueryKeys.all(projectId)`（`refetchType: "none"`） |
 | 問い合わせの作成、問い合わせ詳細を開いたときと既読にしたあと | `projectQueryKeys.inquiries(projectId)` |
 
 取得中の query を無効にすると、その取得が成功した時点で無効が打ち消される。取得と同時に状態が変わりうる操作では、`invalidateQueryAfterFetch(queryKey)` を使い、取得が終わってから無効にする。問い合わせを既読にしたあとがこれにあたる。
@@ -166,7 +168,7 @@ void router.invalidate();
 
 ### 5.1 確認する時点
 
-`/project` のレイアウト（`routes/project/route.tsx`）は、次の時点で notification-status を取り直し、キャッシュにあった前回の値と比べる。直前（1 秒以内）に取り直していれば、その値を使う。どの時点でも、変わっていれば notification-status 以外の企画の query を古くし、サイドバーのドットを新しい値にする。
+`/project` のレイアウト（`routes/project/route.tsx`）は、次の時点で notification-status を取り直し、キャッシュにあった前回の値と比べる。直前（1 秒以内）に取り直していれば、その値を使う。どの時点でも、変わっていれば notification-status 以外の企画の query を古くし、サイドバーのドットを新しい値にする。お知らせのリンクからほかの企画を探したときなどに、その企画の一覧だけがキャッシュに入っていることがあるので、前回の値がないときも一覧を古くする。
 
 | 時点 | 開いている画面を `router.invalidate()` で取り直す条件 |
 |---|---|

@@ -143,12 +143,15 @@ async function refreshNotificationStatusCache(
 }> {
 	const query = projectNotificationStatusQuery(projectId);
 	const prev = queryClient.getQueryData(query.queryKey);
-	const next = await queryClient.fetchQuery({ ...query, staleTime: 1_000 });
-	const changed = prev !== undefined && isNotificationStatusChanged(prev, next);
+	const next = await queryClient.fetchQuery(query);
+	// 前回の値がなくても、お知らせのリンクからほかの企画を探したときなどに、その企画の一覧がキャッシュに入っていることがある。
+	// そのため前回の値がないときも一覧を古くする
+	const changed = prev === undefined || isNotificationStatusChanged(prev, next);
 	const hasNewChanges =
+		prev !== undefined &&
 		changed &&
 		(!afterOwnAction ||
-			next.latestActivityAt?.getTime() !== prev?.latestActivityAt?.getTime());
+			next.latestActivityAt?.getTime() !== prev.latestActivityAt?.getTime());
 	if (changed) {
 		await queryClient.invalidateQueries({
 			queryKey: projectQueryKeys.all(projectId),

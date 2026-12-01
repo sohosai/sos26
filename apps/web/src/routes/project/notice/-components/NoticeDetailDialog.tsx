@@ -52,9 +52,8 @@ export function NoticeDetailDialog({
 			setAttachments(notice.attachments);
 
 			if (!notice.isRead) {
-				readProjectNotice(projectId, notice.id).then(() => {
-					if (!cancelled) onRead(notice.id);
-				});
+				// 応答の前にダイアログを閉じても、一覧の既読とサイドバーのドットには反映する
+				readProjectNotice(projectId, notice.id).then(() => onRead(notice.id));
 			}
 		};
 

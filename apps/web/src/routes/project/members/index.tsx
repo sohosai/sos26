@@ -214,8 +214,12 @@ function RouteComponent() {
 		setIsApprovingSubOwnerRequest(true);
 		try {
 			await approveSubOwnerRequest(project.id);
-			invalidateProjectMembers(project.id);
-			// 自分が副企画責任者になるので、企画一覧の権限も取り直す
+			// 自分が副企画責任者になり、申請一覧など役割で内容が変わる一覧もあるので、企画の一覧をすべて古くする
+			void queryClient.invalidateQueries({
+				queryKey: projectQueryKeys.all(project.id),
+				refetchType: "none",
+			});
+			// 企画一覧の権限も取り直す
 			void refreshMyProjects().catch(() => undefined);
 			setSubOwnerRequestDialogOpen(false);
 			setPendingSubOwnerRequestUserId(null);

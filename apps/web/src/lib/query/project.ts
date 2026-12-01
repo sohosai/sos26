@@ -41,7 +41,8 @@ export const projectNotificationStatusQuery = (projectId: string) =>
 	queryOptions({
 		queryKey: projectQueryKeys.notificationStatus(projectId),
 		queryFn: () => getProjectNotificationStatus(projectId),
-		staleTime: PROJECT_STALE_TIME,
+		// 確認のたびに取り直す。直前（1 秒以内）に取り直した値は使い回す
+		staleTime: 1_000,
 		// 前回の値と比べて新着を見つけるので、タブを長く離れていてもキャッシュから消さない
 		gcTime: Number.POSITIVE_INFINITY,
 	});
