@@ -36,10 +36,7 @@ type FileUploadProps = {
 	onDeleteUploadedFile?: (file: UploadedFileValue) => void;
 };
 
-function buildLimitPart(
-	minFiles?: number,
-	maxFiles?: number
-): string | null {
+function buildLimitPart(minFiles?: number, maxFiles?: number): string | null {
 	if (minFiles !== undefined && maxFiles !== undefined) {
 		if (minFiles === maxFiles) return `${minFiles}個`;
 		return `${minFiles}〜${maxFiles}個`;
