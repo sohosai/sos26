@@ -2,6 +2,19 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { env } from "../env";
 
 let client: S3Client | null = null;
+let presigningClient: S3Client | null = null;
+
+function createStorageClient(endpoint: string): S3Client {
+	return new S3Client({
+		endpoint,
+		region: env.S3_REGION,
+		credentials: {
+			accessKeyId: env.S3_ACCESS_KEY_ID,
+			secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+		},
+		forcePathStyle: true,
+	});
+}
 
 /**
  * S3互換ストレージクライアントの初期化。
@@ -11,15 +24,7 @@ export function initStorage() {
 	if (client) return;
 
 	// env.S3_ENDPOINT はスキームを補完済みの完全なURL（env スキーマ側で正規化）
-	client = new S3Client({
-		endpoint: env.S3_ENDPOINT,
-		region: env.S3_REGION,
-		credentials: {
-			accessKeyId: env.S3_ACCESS_KEY_ID,
-			secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-		},
-		forcePathStyle: true,
-	});
+	client = createStorageClient(env.S3_ENDPOINT);
 }
 
 /**
@@ -33,4 +38,14 @@ export function getStorageClient(): S3Client {
 		);
 	}
 	return client;
+}
+
+/**
+ * ブラウザからアクセスする Presigned URL の署名に使うクライアントを取得する。
+ */
+export function getPresigningStorageClient(): S3Client {
+	const endpoint = env.S3_PUBLIC_ENDPOINT ?? env.S3_ENDPOINT;
+	if (endpoint === env.S3_ENDPOINT) return getStorageClient();
+	presigningClient ??= createStorageClient(endpoint);
+	return presigningClient;
 }

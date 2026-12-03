@@ -8,7 +8,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { shouldUseMultipart } from "@sos26/shared";
 import { env } from "../env";
-import { getStorageClient } from "./client";
+import { getPresigningStorageClient, getStorageClient } from "./client";
 
 export { shouldUseMultipart };
 
@@ -40,7 +40,7 @@ export async function generatePartUploadUrls(
 	uploadId: string,
 	partCount: number
 ): Promise<string[]> {
-	const client = getStorageClient();
+	const client = getPresigningStorageClient();
 	const urls = await Promise.all(
 		Array.from({ length: partCount }, (_, i) => {
 			const partNumber = i + 1;

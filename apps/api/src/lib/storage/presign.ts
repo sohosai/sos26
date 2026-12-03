@@ -6,7 +6,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "../env";
-import { getStorageClient } from "./client";
+import { getPresigningStorageClient, getStorageClient } from "./client";
 
 /**
  * Presigned PUT URL を生成する（アップロード用）。
@@ -16,7 +16,7 @@ export async function generateUploadUrl(
 	mimeType: string,
 	size: number
 ): Promise<string> {
-	const client = getStorageClient();
+	const client = getPresigningStorageClient();
 	const command = new PutObjectCommand({
 		Bucket: env.S3_BUCKET,
 		Key: key,
@@ -35,7 +35,7 @@ export async function generateDownloadUrl(
 	key: string,
 	fileName?: string
 ): Promise<string> {
-	const client = getStorageClient();
+	const client = getPresigningStorageClient();
 	const command = new GetObjectCommand({
 		Bucket: env.S3_BUCKET,
 		Key: key,
@@ -55,7 +55,7 @@ export async function generatePreviewUrl(
 	key: string,
 	fileName?: string
 ): Promise<string> {
-	const client = getStorageClient();
+	const client = getPresigningStorageClient();
 	const command = new GetObjectCommand({
 		Bucket: env.S3_BUCKET,
 		Key: key,

@@ -40,6 +40,7 @@ apps/apiで使用する環境変数の設定方法とリファレンスです。
 | `PUSH_SEND_BATCH_SIZE` | プッシュ通知の一括送信数 | `50` | ❌ |
 | `NOTIFICATION_SYNC_PASSWORD` | 内部通知同期エンドポイントのパスワード | なし | ✅ |
 | `S3_ENDPOINT` | S3互換ストレージのエンドポイント URL | なし | ✅ |
+| `S3_PUBLIC_ENDPOINT` | Presigned URL をブラウザから利用する際のエンドポイント URL。未設定時は `S3_ENDPOINT` を使用 | `S3_ENDPOINT` | ❌ |
 | `S3_REGION` | S3 リージョン | `jp-north-1` | ❌ |
 | `S3_BUCKET` | S3 バケット名 | なし | ✅ |
 | `S3_ACCESS_KEY_ID` | S3 アクセスキー | なし | ✅ |
@@ -168,6 +169,11 @@ FILE_TOKEN_SECRET=your-file-token-secret-at-least-32-chars
 - 空であってはならない必須文字列
 - スキーム（`http://` / `https://`）は省略可。省略した場合は `https://` を補完する
 - ローカルの MinIO 等を http で動かす場合は `http://` を明示すること
+
+**S3_PUBLIC_ENDPOINT:**
+- Presigned URL の生成に使用するブラウザから到達可能なエンドポイント
+- 未設定の場合は `S3_ENDPOINT` を使用する
+- Docker Compose のローカル環境では `http://localhost:9000` を指定する
 
 **S3_REGION:**
 - 既定は `jp-north-1`

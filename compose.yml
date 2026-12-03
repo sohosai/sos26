@@ -88,7 +88,12 @@ services:
       AWS_SECRET_ACCESS_KEY: dev_secret_access_key
       AWS_DEFAULT_REGION: jp-north-1
     entrypoint: >
-      /bin/sh -c " aws --endpoint-url http://object-storage:9000 s3 mb s3://localbucket || true "
+      /bin/sh -c " aws --endpoint-url http://object-storage:9000 s3 mb s3://localbucket || true
+      && aws --endpoint-url http://object-storage:9000 s3api put-bucket-cors
+      --bucket localbucket
+      --cors-configuration file:///storage-cors.json "
+    volumes:
+      - ./apps/api/config/local-storage-cors.json:/storage-cors.json:ro
 
 volumes:
   postgres-data:

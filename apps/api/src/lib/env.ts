@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+function normalizeS3Endpoint(value: string): string {
+	const trimmed = value.trim();
+	return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 const baseEnvSchema = z.object({
 	// CORS 設定
 	PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -53,13 +58,14 @@ const baseEnvSchema = z.object({
 	// スキームは省略可。省略時は https を補う。
 	// ローカルの MinIO 等 http で動かす場合は http:// を明示すること。
 	// 補完はここだけで行い、env.S3_ENDPOINT は常に完全なURLとして扱えるようにする。
-	S3_ENDPOINT: z
+	S3_ENDPOINT: z.string().min(1).transform(normalizeS3Endpoint),
+	// Presigned URL をブラウザから利用する場合の公開エンドポイント。
+	// 未指定時は S3_ENDPOINT を使用する。
+	S3_PUBLIC_ENDPOINT: z
 		.string()
 		.min(1)
-		.transform(v => {
-			const trimmed = v.trim();
-			return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
-		}),
+		.transform(normalizeS3Endpoint)
+		.optional(),
 	S3_REGION: z.string().default("jp-north-1"),
 	S3_BUCKET: z.string().min(1),
 	S3_ACCESS_KEY_ID: z.string().min(1),
@@ -167,6 +173,7 @@ export const env = envSchema.parse({
 	PUSH_SEND_BATCH_SIZE: process.env.PUSH_SEND_BATCH_SIZE,
 	NOTIFICATION_SYNC_PASSWORD: process.env.NOTIFICATION_SYNC_PASSWORD,
 	S3_ENDPOINT: process.env.S3_ENDPOINT,
+	S3_PUBLIC_ENDPOINT: process.env.S3_PUBLIC_ENDPOINT || undefined,
 	S3_REGION: process.env.S3_REGION,
 	S3_BUCKET: process.env.S3_BUCKET,
 	S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
