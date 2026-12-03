@@ -43,6 +43,7 @@ function buildCountPart(
 ): string | null {
 	if (selectedCount === 0) {
 		if (minFiles !== undefined && maxFiles !== undefined) {
+			if (minFiles === maxFiles) return `${minFiles}個`;
 			return `${minFiles}〜${maxFiles}個`;
 		}
 		if (maxFiles !== undefined) return `最大${maxFiles}個`;
@@ -50,6 +51,7 @@ function buildCountPart(
 		return null;
 	}
 	if (minFiles !== undefined && maxFiles !== undefined) {
+		if (minFiles === maxFiles) return `選択中 ${selectedCount}個 (${minFiles}個)`;
 		return `選択中 ${selectedCount}個 (${minFiles}〜${maxFiles}個)`;
 	}
 	if (maxFiles !== undefined) {
