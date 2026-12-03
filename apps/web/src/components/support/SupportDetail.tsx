@@ -390,25 +390,25 @@ function InquiryReplyPanel({
 					</button>
 				</div>
 			)}
-
-			{isDraftTab ? (
-				<section className={styles.draftTabPanel}>
-					<Heading size="3">下書き</Heading>
-					<DraftCommentsPanel
-						draftComments={draftComments}
-						currentUserId={currentUserId}
-						onPublishDraft={onPublishDraft}
-						onDeleteComment={onDeleteComment}
-						onUpdateDraft={onUpdateDraft}
-					/>
-				</section>
-			) : (
+			<section
+				className={`${styles.draftTabPanel} ${isDraftTab ? "" : styles.inactive}`}
+			>
+				<Heading size="3">下書き</Heading>
+				<DraftCommentsPanel
+					draftComments={draftComments}
+					currentUserId={currentUserId}
+					onPublishDraft={onPublishDraft}
+					onDeleteComment={onDeleteComment}
+					onUpdateDraft={onUpdateDraft}
+				/>
+			</section>
+			<div className={isDraftTab ? styles.inactivate : ""}>
 				<ReplySection
 					onAddComment={onAddComment}
 					disabled={!canComment}
 					enableDraft={viewerRole === "committee"}
 				/>
-			)}
+			</div>
 		</section>
 	);
 }
