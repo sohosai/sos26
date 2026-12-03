@@ -417,6 +417,11 @@ describe("GET /committee/projects/:projectId", () => {
 		expect(body.project.owner.telephoneNumber).toBeNull();
 		expect(body.project.owner.firebaseUid).toBeUndefined();
 		expect(body.project.subOwner.name).toBe("筑波花子");
+		expect(body.project.actions).toContainEqual({
+			type: "PROJECT_CREATED",
+			id: `project-created:${mockProject.id}`,
+			sentAt: mockProject.createdAt.toISOString(),
+		});
 	});
 
 	it("配信の履歴は配信時刻を迎えた承認済みの配信だけを、配信時刻で返す", async () => {
