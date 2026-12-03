@@ -81,7 +81,7 @@ function RootComponent() {
 					onDismiss={handlePushDismiss}
 				/>
 			)}
-			{import.meta.env.DEV && <TanStackRouterDevtools />}
+			{import.meta.env.DEV && <TanStackRouterDevtools position="top-right" />}
 		</Theme>
 	);
 }
