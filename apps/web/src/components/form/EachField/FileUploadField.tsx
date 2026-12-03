@@ -36,32 +36,34 @@ type FileUploadProps = {
 	onDeleteUploadedFile?: (file: UploadedFileValue) => void;
 };
 
+function buildLimitPart(
+	minFiles?: number,
+	maxFiles?: number
+): string | null {
+	if (minFiles !== undefined && maxFiles !== undefined) {
+		if (minFiles === maxFiles) return `${minFiles}個`;
+		return `${minFiles}〜${maxFiles}個`;
+	}
+	if (maxFiles !== undefined) return `最大${maxFiles}個`;
+	if (minFiles !== undefined) return `最低${minFiles}個`;
+	return null;
+}
+
 function buildCountPart(
 	selectedCount: number,
 	minFiles?: number,
 	maxFiles?: number
 ): string | null {
-	if (selectedCount === 0) {
-		if (minFiles !== undefined && maxFiles !== undefined) {
-			if (minFiles === maxFiles) return `${minFiles}個`;
-			return `${minFiles}〜${maxFiles}個`;
-		}
-		if (maxFiles !== undefined) return `最大${maxFiles}個`;
-		if (minFiles !== undefined) return `最低${minFiles}個`;
-		return null;
-	}
+	const limitPart = buildLimitPart(minFiles, maxFiles);
+
+	if (limitPart === null) return null;
+	if (selectedCount === 0) return limitPart;
+
 	if (minFiles !== undefined && maxFiles !== undefined) {
-		if (minFiles === maxFiles)
-			return `選択中 ${selectedCount}個 (${minFiles}個)`;
-		return `選択中 ${selectedCount}個 (${minFiles}〜${maxFiles}個)`;
+		return `選択中 ${selectedCount}個 (${limitPart})`;
 	}
-	if (maxFiles !== undefined) {
-		return `選択中 ${selectedCount}個 / 最大${maxFiles}個`;
-	}
-	if (minFiles !== undefined) {
-		return `選択中 ${selectedCount}個 / 最低${minFiles}個`;
-	}
-	return null;
+
+	return `選択中 ${selectedCount}個 / ${limitPart}`;
 }
 
 function buildHelperText(
