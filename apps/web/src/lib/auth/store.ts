@@ -4,6 +4,7 @@ import type { User as FirebaseUser } from "firebase/auth";
 import { signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
 import { toast } from "sonner";
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { getMe } from "../api/auth";
 import { auth as firebaseAuth } from "../firebase";
 import { isClientError } from "../http/error";
@@ -32,24 +33,33 @@ const UNAUTHENTICATED_STATE = {
 	isCommitteeMember: false,
 } as const;
 
-export const useAuthStore = create<AuthStore>((set, get) => ({
-	...UNAUTHENTICATED_STATE,
-	firebaseUser: null,
-	isLoading: false,
-	isFirebaseAuthenticated: false,
-	setActivePortal: portal => set({ activePortal: portal }),
+export const useAuthStore = create<AuthStore>()(
+	persist(
+		(set, get) => ({
+			...UNAUTHENTICATED_STATE,
+			firebaseUser: null,
+			isLoading: false,
+			isFirebaseAuthenticated: false,
+			setActivePortal: portal => set({ activePortal: portal }),
 
-	signOut: async () => {
-		await firebaseSignOut(firebaseAuth);
-		set(UNAUTHENTICATED_STATE);
-	},
+			signOut: async () => {
+				await firebaseSignOut(firebaseAuth);
+				set(UNAUTHENTICATED_STATE);
+			},
 
-	refreshUser: async () => {
-		const { firebaseUser } = get();
-		if (!firebaseUser) return;
-		await fetchAndSetUser(firebaseUser);
-	},
-}));
+			refreshUser: async () => {
+				const { firebaseUser } = get();
+				if (!firebaseUser) return;
+				await fetchAndSetUser(firebaseUser);
+			},
+		}),
+		{
+			name: "sos26-active-portal",
+			storage: createJSONStorage(() => localStorage),
+			partialize: state => ({ activePortal: state.activePortal }),
+		}
+	)
+);
 
 /**
  * Firebase ユーザーからバックエンドのユーザー情報を取得し、store を更新する
