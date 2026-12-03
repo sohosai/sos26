@@ -391,7 +391,7 @@ function InquiryReplyPanel({
 				</div>
 			)}
 			<section
-				className={`${styles.draftTabPanel} ${isDraftTab ? "" : styles.inactivate}`}
+				className={`${styles.draftTabPanel} ${isDraftTab ? "" : styles.inactive}`}
 			>
 				<Heading size="3">下書き</Heading>
 				<DraftCommentsPanel
