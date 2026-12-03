@@ -46,6 +46,7 @@ export const committeeProjectActionTypeSchema = z.enum([
 	"INQUIRY_CREATED_BY_COMMITTEE",
 	"INQUIRY_STATUS_RESOLVED",
 	"INQUIRY_STATUS_REOPENED",
+	"PROJECT_CREATED",
 	"PROJECT_DELETION_STATUS_CHANGED",
 	"PROJECT_REGISTRATION_FORM_SUBMITTED",
 ]);
@@ -81,6 +82,11 @@ export const committeeProjectActionSchema = z.discriminatedUnion("type", [
 	inquiryAction("INQUIRY_CREATED_BY_COMMITTEE"),
 	inquiryAction("INQUIRY_STATUS_RESOLVED"),
 	inquiryAction("INQUIRY_STATUS_REOPENED"),
+	z.object({
+		type: z.literal("PROJECT_CREATED"),
+		id: z.string(),
+		sentAt: z.coerce.date(),
+	}),
 	z.object({
 		type: z.literal("PROJECT_DELETION_STATUS_CHANGED"),
 		id: z.string(),
