@@ -1,4 +1,3 @@
-import type { ProjectLocation, ProjectType } from "@prisma/client";
 import {
 	type CreateFormResponseRequest,
 	createFormResponseRequestSchema,
@@ -30,6 +29,7 @@ import {
 	constraintsFromPrisma,
 	mapItemToApiShape,
 } from "../lib/form-constraints";
+import { findLatestFormItemEditHistoryIds } from "../lib/latest-edit-history";
 import { prisma } from "../lib/prisma";
 import { requireAuth, requireProjectMember } from "../middlewares/auth";
 import type { AuthEnv } from "../types/auth-env";
@@ -344,67 +344,6 @@ const appendEditHistory = async (
 };
 
 // ─────────────────────────────────────────────────────────────
-// ヘルパー: カテゴリ指定の遅延Delivery同期
-// ─────────────────────────────────────────────────────────────
-async function syncCategoryFormDeliveries(
-	projectId: string,
-	projectType: ProjectType,
-	projectLocation: ProjectLocation
-) {
-	const now = new Date();
-
-	// カテゴリモードで承認済み・配信時刻到来済みの Authorization を取得
-	const categoryAuths = await prisma.formAuthorization.findMany({
-		where: {
-			deliveryMode: "CATEGORY",
-			status: "APPROVED",
-			scheduledSendAt: { lte: now },
-			form: { deletedAt: null },
-		},
-		select: { id: true, filterTypes: true, filterLocations: true },
-	});
-
-	// フィルタ条件に合致する Authorization を絞り込み（AND条件）
-	const matchingAuthIds = categoryAuths
-		.filter(auth => {
-			const typeOk =
-				auth.filterTypes.length === 0 || auth.filterTypes.includes(projectType);
-			const locationOk =
-				auth.filterLocations.length === 0 ||
-				auth.filterLocations.includes(projectLocation);
-			return typeOk && locationOk;
-		})
-		.map(auth => auth.id);
-
-	if (matchingAuthIds.length === 0) return;
-
-	// この企画に対して既に Delivery が存在する Authorization を一括取得
-	const existingDeliveries = await prisma.formDelivery.findMany({
-		where: {
-			projectId,
-			formAuthorizationId: { in: matchingAuthIds },
-		},
-		select: { formAuthorizationId: true },
-	});
-
-	const existingAuthIds = new Set(
-		existingDeliveries.map(d => d.formAuthorizationId)
-	);
-
-	// 未作成分だけ一括作成
-	const newDeliveries = matchingAuthIds
-		.filter(id => !existingAuthIds.has(id))
-		.map(formAuthorizationId => ({ formAuthorizationId, projectId }));
-
-	if (newDeliveries.length > 0) {
-		await prisma.formDelivery.createMany({
-			data: newDeliveries,
-			skipDuplicates: true,
-		});
-	}
-}
-
-// ─────────────────────────────────────────────────────────────
 // GET /project/:projectId/forms
 // ─────────────────────────────────────────────────────────────
 
@@ -412,9 +351,6 @@ projectFormRoute.get("/", requireAuth, requireProjectMember, async c => {
 	const project = c.get("project");
 	const projectId = project.id;
 	const projectRole = c.get("projectRole");
-
-	// カテゴリ指定の遅延Delivery同期
-	await syncCategoryFormDeliveries(projectId, project.type, project.location);
 
 	const now = new Date();
 
@@ -522,18 +458,20 @@ projectFormRoute.get(
 
 		// FormItemEditHistory の最新値を取得して表示値をオーバーレイ
 		const formItemIds = form.items.map(item => item.id);
-		const allHistory = await prisma.formItemEditHistory.findMany({
-			where: { formItemId: { in: formItemIds }, projectId },
-			orderBy: { createdAt: "desc" },
-			include: {
-				selectedOptions: true,
-				files: answerFilesInclude,
-			},
-		});
-		const latestByItem = new Map<string, (typeof allHistory)[number]>();
-		for (const h of allHistory) {
-			if (!latestByItem.has(h.formItemId)) latestByItem.set(h.formItemId, h);
-		}
+		const latestHistoryIds = await findLatestFormItemEditHistoryIds(
+			formItemIds,
+			[projectId]
+		);
+		const latestHistories = latestHistoryIds.length
+			? await prisma.formItemEditHistory.findMany({
+					where: { id: { in: latestHistoryIds } },
+					include: {
+						selectedOptions: true,
+						files: answerFilesInclude,
+					},
+				})
+			: [];
+		const latestByItem = new Map(latestHistories.map(h => [h.formItemId, h]));
 
 		return c.json({
 			form: {
