@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "automerge": false,
+  "commitMessagePrefix": "chore(deps): ",
+  "labels": ["renovate"],
+  "packageRules": [
+    {
+      "description": "GitHub Actions の非メジャー更新をグループ化する",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "GitHub Actions の非メジャー更新",
+      "groupSlug": "github-actions-non-major"
+    },
+    {
+      "description": "npm / Bun の非メジャー更新をグループ化する（group:monorepos / group:recommended より後に適用）",
+      "matchDatasources": ["npm"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "npm / Bun の非メジャー更新",
+      "groupSlug": "npm-non-major"
+    },
+    {
+      "description": "Docker の非メジャー更新をグループ化する",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "Docker の非メジャー更新",
+      "groupSlug": "docker-non-major"
+    }
+  ]
+}
