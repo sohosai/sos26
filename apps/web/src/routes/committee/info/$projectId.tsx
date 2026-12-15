@@ -60,6 +60,7 @@ type ActionDisplay = {
 function hasActionLink(type: CommitteeProjectAction["type"]): boolean {
 	return (
 		type !== "PROJECT_DELETION_STATUS_CHANGED" &&
+		type !== "PROJECT_CREATED" &&
 		type !== "PROJECT_REGISTRATION_FORM_SUBMITTED"
 	);
 }
@@ -121,6 +122,7 @@ function ActionRowContainer({
 					{children}
 				</Link>
 			);
+		case "PROJECT_CREATED":
 		case "PROJECT_DELETION_STATUS_CHANGED":
 		case "PROJECT_REGISTRATION_FORM_SUBMITTED":
 			return <div className={className}>{children}</div>;
@@ -182,6 +184,12 @@ function getActionDisplay(action: CommitteeProjectAction): ActionDisplay {
 				category: "お問い合わせ",
 				color: "green",
 				text: `${action.actorName}がお問い合わせ「${action.title}」を再オープンしました`,
+			};
+		case "PROJECT_CREATED":
+			return {
+				category: "企画",
+				color: "gray",
+				text: "企画が作成されました",
 			};
 		case "PROJECT_DELETION_STATUS_CHANGED":
 			return {

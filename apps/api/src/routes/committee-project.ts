@@ -341,9 +341,21 @@ function buildDeletionStatusActions(project: {
 	];
 }
 
+function buildProjectCreatedAction(project: {
+	id: string;
+	createdAt: Date;
+}): CommitteeProjectAction {
+	return {
+		type: "PROJECT_CREATED",
+		id: `project-created:${project.id}`,
+		sentAt: project.createdAt,
+	};
+}
+
 async function fetchProjectActions(project: {
 	id: string;
 	ownerId: string;
+	createdAt: Date;
 	updatedAt: Date;
 	deletionStatus: "LOTTERY_LOSS" | "DELETED" | "PROJECT_WITHDRAWN" | null;
 }): Promise<CommitteeProjectAction[]> {
@@ -358,7 +370,11 @@ async function fetchProjectActions(project: {
 		fetchRegistrationFormSubmittedActions(project.id),
 	]);
 
-	const actions = [...groups.flat(), ...buildDeletionStatusActions(project)];
+	const actions = [
+		...groups.flat(),
+		buildProjectCreatedAction(project),
+		...buildDeletionStatusActions(project),
+	];
 	actions.sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime());
 	return actions;
 }
@@ -435,6 +451,7 @@ async function fetchCommitteeProjectDetailData(projectParam: string) {
 	const actions = await fetchProjectActions({
 		id: project.id,
 		ownerId: project.ownerId,
+		createdAt: project.createdAt,
 		updatedAt: project.updatedAt,
 		deletionStatus: project.deletionStatus,
 	});
